@@ -1,0 +1,122 @@
+[
+  {
+    "id": "recoil",
+    "title": "RECOIL",
+    "genre": "Force",
+    "description": "An impulse throws you opposite your aim. Fuse three industrial decks and evacuate."
+  },
+  {
+    "id": "tug-of-world",
+    "title": "TUG OF WORLD",
+    "genre": "World shift",
+    "description": "Haul floating districts into reach and claim their seals."
+  },
+  {
+    "id": "slingshot",
+    "title": "SLINGSHOT",
+    "genre": "Momentum",
+    "description": "Stretch two wrist cables and let go. Race rivals for cargo, or fly freely."
+  },
+  {
+    "id": "polarity",
+    "title": "POLARITY",
+    "genre": "Force",
+    "description": "Send yourself or a payload flying by flipping magnetic polarity."
+  },
+  {
+    "id": "sky-heist",
+    "title": "SKY HEIST",
+    "genre": "Pursuit",
+    "description": "Rob floating galleries, then escape with the combined weight of your haul."
+  },
+  {
+    "id": "anchorless",
+    "title": "ANCHORLESS",
+    "genre": "World shift",
+    "description": "Board drifting harbor islands, take their cores, and return to your winch."
+  },
+  {
+    "id": "switchback",
+    "title": "SWITCHBACK",
+    "genre": "World shift",
+    "description": "Change which way is down and seal six impossible surfaces."
+  },
+  {
+    "id": "wrecking-crew",
+    "title": "WRECKING CREW",
+    "genre": "Destruction",
+    "description": "Ride construction pendulums and swing wrecking balls through marked walls."
+  },
+  {
+    "id": "ricochet",
+    "title": "RICOCHET",
+    "genre": "Momentum",
+    "description": "Treat a floating carnival like a pinball table. You are the ball."
+  },
+  {
+    "id": "loose-cannon",
+    "title": "LOOSE CANNON",
+    "genre": "Force",
+    "description": "Launch or reel a heavy tethered sphere for momentum and relay strikes."
+  },
+  {
+    "id": "big-sweep",
+    "title": "BIG SWEEP",
+    "genre": "Racing",
+    "description": "Carry airborne cargo through storm lanes and swing from windmill blades."
+  },
+  {
+    "id": "the-city-that-unwinds",
+    "title": "THE CITY THAT UNWINDS",
+    "genre": "World shift",
+    "description": "Wind the bell, mill, and sky dock. Return their time cores to the main clock."
+  },
+  {
+    "id": "highline",
+    "title": "HIGHLINE",
+    "genre": "Momentum",
+    "description": "Thread gates, chain aerial tricks, and keep your multiplier off the ground."
+  },
+  {
+    "id": "skyball",
+    "title": "SKYBALL",
+    "genre": "Sport",
+    "description": "Grapple the giant ball and swing it into an elevated goal in a 2v2 match."
+  },
+  {
+    "id": "getaway",
+    "title": "GETAWAY",
+    "genre": "Pursuit",
+    "description": "Tag the courier, hit the rooftop seals, and escape with the case."
+  },
+  {
+    "id": "chain-reaction",
+    "title": "CHAIN REACTION",
+    "genre": "Destruction",
+    "description": "Build speed, crash through brittle walls, and open the next stretch."
+  },
+  {
+    "id": "last-island",
+    "title": "LAST ISLAND",
+    "genre": "World shift",
+    "description": "Follow the rescue signals while the town drops into the void."
+  },
+  {
+    "id": "orbit",
+    "title": "ORBIT",
+    "genre": "Momentum",
+    "description": "Circle the observatory to build force, then turn a body-check into a win."
+  },
+  {
+    "id": "parcel-panic",
+    "title": "PARCEL PANIC",
+    "genre": "Racing",
+    "description": "Deliver packages that float, drag, wobble, or break if you rush."
+  },
+  {
+    "id": "double-trouble",
+    "title": "DOUBLE TROUBLE",
+    "genre": "Co-op",
+    "description": "Swing with an elastic lifeline. Rescue your AI partner or play local co-op."
+  }
+]
