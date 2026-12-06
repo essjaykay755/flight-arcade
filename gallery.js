@@ -20,10 +20,24 @@ function openGame(id,source){
  const i=document.createElement('iframe');frame=i;i.title=roster[id]+' game';i.allow='fullscreen; autoplay';i.addEventListener('load',()=>{if(frame===i)$('#loading').hidden=true;},{once:true});
  i.src='games/'+id+'.html';stage.append(i);$('#back-game').focus({preventScroll:true});
 }
+function showRecords(){
+ for(const card of cards){
+   const id=card.querySelector('a[data-play]').dataset.play;
+   let time=0,score=0;
+   try{
+     time=Number(localStorage.getItem('flight.records.02.'+(id==='slingshot'?'slingshot.route':id)));
+     if(id==='slingshot')score=Number(localStorage.getItem('flight.records.02.slingshot.rush'));
+   }catch{}
+   if(!(time>0)&&!(score>0))continue;
+   let record=card.querySelector('.local-record');
+   if(!record){record=document.createElement('p');record.className='local-record';card.querySelector('.launch').before(record);}
+   record.textContent=time>0?(id==='slingshot'?'BEST ROUTE  ':'BEST CLEAR  ')+time.toFixed(1)+' S':'BEST RUSH  '+score+' PTS';
+ }
+}
 function closeGame(){
  if(!current&&!player.open)return;
  current='';frame?.remove();frame=null;$('#loading').hidden=true;document.body.classList.remove('player-open');
- if(player.open)player.close();returnFocus?.focus({preventScroll:true});returnFocus=null;
+ if(player.open)player.close();returnFocus?.focus({preventScroll:true});returnFocus=null;showRecords();
 }
 function gameFromHash(){return location.hash.startsWith('#play-')?location.hash.slice(6):'';}
 function sync(){const id=gameFromHash();if(own(id))openGame(id);else closeGame();}
@@ -37,4 +51,4 @@ document.addEventListener('click',e=>{
 });
 $('#back-game').addEventListener('click',closeFromButton);
 player.addEventListener('cancel',e=>{e.preventDefault();closeFromButton();});
-window.addEventListener('hashchange',sync);window.addEventListener('popstate',sync);sync();
+window.addEventListener('hashchange',sync);window.addEventListener('popstate',sync);showRecords();sync();

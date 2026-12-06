@@ -3,6 +3,8 @@ Play the entire collection at **[essjaykay755.github.io/flight-arcade](https://e
 
 Twenty original WebGL games, each with an actual gameplay screenshot. The single-page gallery has search, category filters, and an in-page player. Game links also work individually with the **Open in new tab** button. The gallery is responsive; the games are designed for desktop keyboard and mouse.
 
+See [Flight Deck Update](RELEASE-NOTES.md) for the gameplay and presentation changes. Personal bests are stored in your browser, not sent to a server.
+
 ## Repository layout
 - `index.html` / `gallery.css` / `gallery.js`: one static gallery and its inline player
 - `games/`: 20 independently playable HTML builds

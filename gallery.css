@@ -14,3 +14,5 @@ body.player-open{overflow:hidden}#player{box-sizing:border-box;width:min(1430px,
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.still img{transition:none}}
 .playing{text-align:center;line-height:1.15}.playing strong{display:block}.playing small{font-size:.62rem;color:var(--muted);display:block;margin-top:3px}.player-bar{min-height:48px}
 @media(max-width:490px){.playing small{display:none}}
+
+.detail .local-record{color:#223e32;background:#f0dfb8;display:table;margin:1px 0 8px;padding:4px 7px;font-size:10px;font-weight:900;letter-spacing:.13em}

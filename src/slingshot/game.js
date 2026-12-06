@@ -16,7 +16,7 @@ const dt=1/120, G=20.2, WALK=9.8, TOP=55, RADIUS=.54, SOLE=.99, CABLE_MAX=68, RE
 const forward=(yaw,pitch=0)=>V(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
 const right=yaw=>V(-Math.cos(yaw),0,Math.sin(yaw));
 const blank=()=>({x:0,z:0,brace:false,slide:false,jump:false,boost:false});
-let setting={res:1,shadow:true,mute:false,calm:false,sens:1};
+let setting={res:1,shadow:true,mute:false,calm:matchMedia('(prefers-reduced-motion: reduce)').matches,sens:1};
 try{Object.assign(setting,JSON.parse(localStorage.getItem('slingshot.options.1')||'{}'));}catch{}
 function resize(){renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)*setting.res);renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.shadowMap.enabled=setting.shadow;renderer.shadowMap.type=T.PCFSoftShadowMap;sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;}
 resize();addEventListener('resize',resize);
@@ -70,7 +70,7 @@ const dropOrder=[0,2,4,1,5,3,6],rank=()=>[...all].sort((a,b)=>b.score-a.score);
 function nearIsland(p){let best=islands[0],d=Infinity;for(const i of islands){let d2=(p.x-i.x)**2+(p.z-i.z)**2+.32*(p.y-i.y)**2;if(d2<d){d=d2;best=i}}return best}
 function pointDist(p,i){return Math.hypot(p.x-i.x,p.z-i.z);}
 function dashNotice(s,life=1.45){message=s;msgTime=life;}
-function resetBody(b,i,position=i.spawn){b.p.copy(position);b.prev.copy(b.p);b.v.set(0,0,0);b.cables=[null,null];b.yaw=i.id===0?0:Math.atan2(-i.x,26-i.z);b.ground=false;b.health=4;b.recover=0;b.hit=0;b.release=null;b.charge=0;b.wall.set(0,0,0);b.land=0;b.roll=0;b.anchorAge=0;b.stuck=0;b.air=0;b.prevDist=Infinity;b.targetID=-1;b.spawnId=i.id;b.sinceCore=0;}
+function resetBody(b,i,position=i.spawn){b.p.copy(position);b.prev.copy(b.p);b.v.set(0,0,0);b.cables=[null,null];b.yaw=i.id===0?0:Math.atan2(-i.x,26-i.z);b.ground=false;b.health=4;b.recover=0;b.hit=0;b.release=null;b.charge=0;b.wall.set(0,0,0);b.land=0;b.roll=0;b.anchorAge=0;b.stuck=0;b.air=0;b.jumpBuffer=0;b.prevDist=Infinity;b.targetID=-1;b.spawnId=i.id;b.sinceCore=0;}
 function reset(modeName){mode=modeName;gameTime=0;elapsed=0;routeStep=0;extract=0;routeDelay=0;msgTime=0;coach=0;paused=false;training=showHints&&!setting.hintsSeen;camReady=false;yaw=0;pitch=.095;rng=32434;keys.clear();pressed.clear();mouse=[false,false];events={attach:0,launch:0,core:0,delivery:0,bump:0,ring:0,obstruction:0,recover:0};all.forEach((b,j)=>{b.score=b.cargo=b.stunts=0;b.style.clear();b.combo=1;b.comboTime=0;resetBody(b,islands[[0,1,2,4][j]]);b.fig.root.visible=j===0||mode==='rush';});for(let j=cores.length-1;j>=0;j--){let c=cores[j];if(c.extra){scene.remove(c.g);cores.splice(j,1);}else c.timer=0;}routeMarkers.forEach(x=>x.done=false);$('home').classList.add('hide');$('hud').classList.remove('hide');hideDialog();audioOn();update(0);draw(0);}
 function respawn(b,manual=false){const old=nearIsland(b.p),i=pointDist(b.p,old)<old.rx+10?old:islands[b.spawnId];if(b.cargo&&!manual)dropCargo(b,b.cargo);if(manual)b.cargo=0;b.combo=1;b.comboTime=0;resetBody(b,i);if(b===player){camReady=false;yaw=b.yaw;pitch=.09;dashNotice('BACK AT '+i.name,1.4);}}
 function slab(from,to,ob,pad=0,limit=.99){
@@ -127,6 +127,7 @@ function integrate(b,cmd){
  b.air+=dt;b.anchorAge+=dt;b.sinceCore+=dt;b.land=Math.max(0,b.land-dt*3.2);b.roll=Math.max(0,b.roll-dt);b.hit=Math.max(0,b.hit-dt);b.recover=Math.max(0,b.recover-dt);b.comboTime=Math.max(0,b.comboTime-dt);if(!b.comboTime)b.combo=1;
  if(b.release){b.release.rest-=dt;if(b.release.rest<=0)b.release=null;}
  const axis=V(cmd.x,0,cmd.z),len=axis.length(),n=b.cables.filter(Boolean).length,mass=1+b.cargo*.24;
+ b.jumpBuffer=Math.max(0,b.jumpBuffer-dt);if(b===player&&cmd.jump&&!cmd.slide&&!n)b.jumpBuffer=.105;
  if(len>1)axis.divideScalar(len);
  if(ground){
    const hv=Math.hypot(v.x,v.z),accel=cmd.brace&&n===2?40:hv<WALK+1?49:18;
@@ -134,9 +135,9 @@ function integrate(b,cmd){
    if(len>.01&&(!cmd.slide||hv<4))v.addScaledVector(axis,dt*accel/mass);
    if(n===0&&!cmd.slide&&Math.hypot(v.x,v.z)>WALK&&hv<WALK+.24){const hv2=Math.hypot(v.x,v.z);v.x*=WALK/hv2;v.z*=WALK/hv2;}
  }else {v.addScaledVector(axis,dt*(cmd.brace&&n===2?25:12.2)/mass);v.multiplyScalar(1-dt*.088);}
- if(cmd.jump&&n===0){
-  if(ground||b.air<.095){v.y=10.05;b.ground=false;b.air=.13;if(b===player)tone(161,.062,.18,1.72,'triangle');}
-  else if(b.wall.lengthSq()>.16){v.addScaledVector(b.wall,13.2);v.y=10.4;b.wall.set(0,0,0);b.roll=.46;if(b===player)style(b,'wall','WALL KICK',4);}
+ if((cmd.jump||b.jumpBuffer>0)&&n===0){
+  if(ground||b.air<.095){b.jumpBuffer=0;v.y=10.05;b.ground=false;b.air=.13;if(b===player)tone(161,.062,.18,1.72,'triangle');}
+  else if(b.wall.lengthSq()>.16){b.jumpBuffer=0;v.addScaledVector(b.wall,13.2);v.y=10.4;b.wall.set(0,0,0);b.roll=.46;if(b===player)style(b,'wall','WALL KICK',4);}
  }
  if(cmd.slide&&!ground&&cmd.jump&&n===0){v.y=Math.min(v.y,-10);b.roll=.61;}
  v.y-=G*dt;
@@ -227,7 +228,7 @@ function objectives(step,actors){
  for(const r of routeMarkers){
    r.group.visible=!r.done&&player.p.distanceToSquared(r.p)<64**2;
    if(r.done||player.v.length()<(mode==='roam'?5:9)||player.p.distanceTo(r.p)>r.radius*.85)continue;
-   r.done=true;events.ring++;burst(r.p,18,0xf0d596,4);style(player,r.name,r.name,9);if(mode==='roam'){player.score++;if(routeMarkers.every(r=>r.done))dashNotice('ALL TEN GATES CLEARED',4);}
+   r.done=true;events.ring++;burst(r.p,18,0xf0d596,4);style(player,r.name,r.name,9);if(mode==='roam'){player.score++;if(routeMarkers.every(r=>r.done))finishRoute();}
  }
 }
 function update(step){
@@ -242,7 +243,7 @@ function update(step){
   f.multiplyScalar((k('KeyW','ArrowUp')?1:0)-(k('KeyS','ArrowDown')?1:0));s.multiplyScalar((k('KeyD','ArrowRight')?1:0)-(k('KeyA','ArrowLeft')?1:0));f.add(s);cmd.x=f.x;cmd.z=f.z;
   cmd.brace=k('ShiftLeft','ShiftRight');cmd.slide=k('ControlLeft','ControlRight','KeyC');cmd.jump=pressed.has('Space');cmd.reel=k('Space');cmd.extend=k('KeyX');
   if(pressed.has('KeyE'))recovery(player);if(pressed.has('KeyR'))respawn(player,true);
-  if((!mouse[0]&&player.cables[0]&&player.recover<=0)||(!mouse[1]&&player.cables[1]&&player.recover<=0)){for(let j=0;j<2;j++)if(!mouse[j]&&player.cables[j])detach(player,j);}
+  if((!mouse[0]&&player.cables[0]&&player.recover<=0)||(!mouse[1]&&player.cables[1]&&player.recover<=0)){for(let j=0;j<2;j++)if(!mouse[j]&&player.cables[j])detach(player,j,'quiet');}
   for(let j=0;j<2;j++){if(mouse[j]&&!player.cables[j]&&aim[j])latch(player,j,aim[j]);}
   if(player.cables.every(Boolean))coach=Math.max(coach,1);
   if(events.launch>0&&coach<3){coach=3;try{setting.hintsSeen=true;localStorage.setItem('slingshot.options.1',JSON.stringify(setting));}catch{}}
@@ -281,6 +282,7 @@ function visualize(b,step){
  if(!ground&&b.roll>.24)o.hip.rotation.z+=Math.sin((.65-b.roll)*9)*.31;
  o.root.updateMatrixWorld();
 }
+let rankMarkup='';
 function ui(){
  const i=nearIsland(player.p),sp=player.v.length(),time=Math.ceil(Math.max(0,300-elapsed)),mins=Math.floor(time/60),sec=time%60;
  $('score').textContent=String(player.score).padStart(2,'0');
@@ -292,10 +294,10 @@ function ui(){
  $('health').textContent='HULL  '+'■'.repeat(Math.max(0,player.health))+'□'.repeat(4-Math.max(0,player.health))+'  /  '+(player.recover>0?'RECHARGING':'READY');
  $('speed').textContent=String(Math.round(sp)).padStart(2,'0');$('wind').style.opacity=setting.calm?'0':String(clamp((sp-20)/30,0,.48)*(.74+Math.sin(t*18)*.26));
  $('cross').classList.toggle('valid',aim.some(Boolean));
- [0,1].forEach(j=>$([ 'lCable','rCable'][j]).classList.toggle('on',!!player.cables[j]));
+ [0,1].forEach(j=>{const el=$(['lCable','rCable'][j]);el.classList.toggle('on',!!player.cables[j]);el.classList.toggle('ready',!!aim[j]&&!player.cables[j]);});
  $('stunt').textContent=msgTime>0?message:'AIR POST   /   '+i.label;
  $('rivalLabel').classList.toggle('hide',mode!=='rush');$('board').classList.toggle('hide',mode!=='rush');
- if(mode==='rush')$('board').innerHTML=rank().map((b,j)=>'<div><span class="place">'+(j+1)+'</span><strong>'+b.name+'</strong><b>'+String(b.score).padStart(2,'0')+'</b></div>').join('');
+ if(mode==='rush'){const html=rank().map((b,j)=>'<div><span class="place">'+(j+1)+'</span><strong>'+b.name+'</strong><b>'+String(b.score).padStart(2,'0')+'</b></div>').join('');if(html!==rankMarkup){$('board').innerHTML=html;rankMarkup=html;}}
  $('objective').textContent=mode==='roam'?'THREAD THE GOLD GATES':player.cargo?'DELIVER TO '+islands[extract].name:'FIND GLOWING CORES';
  const tips=['AIM AT THE GANTRY · HOLD BOTH MOUSE BUTTONS','HOLD SHIFT + S TO STRETCH BOTH CABLES','LET GO OF BOTH BUTTONS TO LAUNCH'];
  $('tip').classList.toggle('hide',!training||coach>=3||gameTime>45);$('tip').textContent=tips[Math.min(coach,2)];
@@ -366,15 +368,17 @@ function options(){showDialog('settings','<small>FLIGHT DECK</small><h2>Settings
 function backDialog(){if(mode==='home')hideDialog();else pause();}
 function unlock(){if(document.pointerLockElement)document.exitPointerLock();}
 function lock(){if(document.pointerLockElement===renderer.domElement||!renderer.domElement.requestPointerLock)return;try{const p=renderer.domElement.requestPointerLock();if(p&&p.catch)p.catch(()=>{});}catch{}}
-function pause(){if(mode==='home'||mode==='finish')return;paused=true;keys.clear();pressed.clear();mouse=[false,false];unlock();showDialog('pause','<small>FRONTIER AIR POST</small><h2>Flight paused</h2><div class="menu"><button id="resume">RESUME</button><button id="pauseControls">CONTROLS</button><button id="pauseOptions">SETTINGS</button><button id="leave">MAIN MENU</button></div>');$('resume').onclick=()=>{paused=false;hideDialog();lock();audioOn();};$('pauseControls').onclick=controls;$('pauseOptions').onclick=options;$('leave').onclick=home;}
+function pause(){if(mode==='home'||mode==='finish')return;paused=true;player.jumpBuffer=0;player.release=null;keys.clear();pressed.clear();mouse=[false,false];unlock();showDialog('pause','<small>FRONTIER AIR POST</small><h2>Flight paused</h2><div class="menu"><button id="resume">RESUME</button><button id="pauseControls">CONTROLS</button><button id="pauseOptions">SETTINGS</button><button id="restart">RESTART</button><button id="leave">MAIN MENU</button></div>');$('resume').onclick=()=>{paused=false;hideDialog();lock();audioOn();};$('pauseControls').onclick=controls;$('pauseOptions').onclick=options;$('restart').onclick=()=>{reset(mode);lock();};$('leave').onclick=home;}
 function home(){mode='home';paused=false;keys.clear();pressed.clear();mouse=[false,false];unlock();hideDialog();$('home').classList.remove('hide');$('hud').classList.add('hide');}
-function finish(){paused=true;unlock();const r=rank(),j=r.indexOf(player)+1;showDialog('finish','<small>MOMENTUM RUSH  /  FINAL</small><h2>'+(j===1?'You won the run.':r[0].name+' wins the run.')+'</h2><div class="rank">'+r.map((b,k)=>'<div><span>'+String(k+1).padStart(2,'0')+' &nbsp; '+b.name+'</span><b>'+b.score+'</b></div>').join('')+'</div><div class="menu"><button id="again">PLAY AGAIN</button><button id="freeAfter">FREE ROAM</button><button id="leave">MAIN MENU</button></div>');
+function record(key,n,lower){try{const name='flight.records.02.slingshot.'+key,old=Number(localStorage.getItem(name));const best=!old||(lower?n<old:n>old);if(best&&n>0)localStorage.setItem(name,String(n));return best&&n>0;}catch{return false;}}
+function finishRoute(){mode='finish';paused=true;unlock();const best=record('route',elapsed,true);showDialog('finish','<small>FLIGHT DECK  /  FINAL</small><h2>All ten gates cleared.</h2><p>'+elapsed.toFixed(1)+' seconds'+(best?' · New personal best':'')+'</p><div class="menu"><button id="again">FLY AGAIN</button><button id="freeAfter">MOMENTUM RUSH</button><button id="leave">MAIN MENU</button></div>');$('again').onclick=()=>{reset('roam');lock();};$('freeAfter').onclick=()=>{reset('rush');lock();};$('leave').onclick=home;tone(660,.20,.35,1.5,'triangle');}
+function finish(){paused=true;unlock();const r=rank(),j=r.indexOf(player)+1,best=record('rush',player.score,false);showDialog('finish','<small>MOMENTUM RUSH  /  FINAL</small><h2>'+(j===1?'You won the run.':r[0].name+' wins the run.')+'</h2>'+(best?'<p>New personal best: '+player.score+'</p>':'')+'<div class="rank">'+r.map((b,k)=>'<div><span>'+String(k+1).padStart(2,'0')+' &nbsp; '+b.name+'</span><b>'+b.score+'</b></div>').join('')+'</div><div class="menu"><button id="again">PLAY AGAIN</button><button id="freeAfter">FREE ROAM</button><button id="leave">MAIN MENU</button></div>');
  $('again').onclick=()=>{reset('rush');lock();};$('freeAfter').onclick=()=>{reset('roam');lock();};$('leave').onclick=home;}
 $('play').onclick=()=>{reset('rush');lock();};$('roam').onclick=()=>{reset('roam');lock();};$('showControls').onclick=controls;$('showSettings').onclick=options;
 $('tension').innerHTML='<i></i>'.repeat(10);
 const allowed=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft','ShiftRight','ControlLeft','ControlRight','KeyC','Space','KeyE','KeyR','KeyX']);
 addEventListener('keydown',e=>{
- if(e.code==='Escape'){if(mode==='home'){hideDialog();return;}if(mode!=='finish'&&!paused)pause();return;}
+ if(e.code==='Escape'){if(mode==='home'){hideDialog();return;}if(mode!=='finish'&&!paused)pause();else if(dialog==='pause')$('resume')?.click();else if(dialog==='controls'||dialog==='settings')backDialog();return;}
  if(mode==='home'||mode==='finish'||paused||!allowed.has(e.code))return;
  e.preventDefault();audioOn();if(!keys.has(e.code))pressed.add(e.code);keys.add(e.code);
 });
@@ -390,6 +394,7 @@ document.addEventListener('mousemove',e=>{if(!['rush','roam'].includes(mode)||pa
  if(pointer&&e.isTrusted&&(performance.now()<lookDelay||Math.abs(e.movementX)>185||Math.abs(e.movementY)>155))return;
  const dx=pointer?e.movementX:(e.buttons===4?e.clientX-lastMouse[0]:0),dy=pointer?e.movementY:(e.buttons===4?e.clientY-lastMouse[1]:0);lastMouse=[e.clientX,e.clientY];yaw-=dx*.00228*setting.sens;pitch=clamp(pitch-dy*.00220*setting.sens,-.95,.95);});
 window.addEventListener('blur',()=>{if(['roam','rush'].includes(mode)&&!paused)pause();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&['roam','rush'].includes(mode)&&!paused)pause();});
 let acc=0,last=performance.now(),sample=0,sampleCount=0,avgRender=0,physicsMs=0,frameMs=0,frames=0;
 function frame(now){
  requestAnimationFrame(frame);const real=Math.max(0,(now-last)/1000),step=clamp(real,0,.095);last=now;frames++;if(real>.001)frameMs=lerp(frameMs,real*1000,.036);

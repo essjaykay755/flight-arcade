@@ -1,4 +1,15 @@
 # Flight Arcade QA
+
+## Flight Deck Update
+
+- Re-ran Chromium/WebGL startup, walking, pause/resume and offline checks on all 20 builds.
+- Tested a jump input delivered just before landing in Recoil, reduced-motion defaults, stored sensitivity, and keyboard resume.
+- Played the six Switchback faces through the win screen. Tested a charged Slingshot release through the bell arch, pause without accidental launch, and restart.
+- Re-ran the full Recoil, Polarity and Ricochet routes in the input harness with a mocked renderer.
+- Re-captured 20 in-game screenshots with Chromium. Checked the single-page player, Browse/Search filters, back navigation, image decoding, and the 390-pixel gallery layout.
+
+The original route-level checks below are not a claim that all campaigns were cleared again after this update.
+
 ## How this was tested
 All 20 games were opened offline in Chromium. The startup check rendered a WebGL frame, started gameplay, tested walking and Pause/Resume, and checked for runtime errors and outbound network requests. The extracted launcher was separately checked for its game count, filters, links, and offline launch. I used Chromium with SwiftShader, so draw counts are not an FPS benchmark for your graphics card.
 
