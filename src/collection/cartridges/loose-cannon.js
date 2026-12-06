@@ -148,16 +148,16 @@ register({
    }
    if(d.wrap&&!C.keys.has('KeyE'))d.length=Math.max(3.6,d.length-dt*7.4);
    d.cv.y-=dt*(d.flight?13.5:19);d.cv.multiplyScalar(1-dt*(d.flight?.22:.42));
+   const previous=d.c.clone();
    d.c.addScaledVector(d.cv,dt);d.best=Math.max(d.best,d.cv.length());
-   for(const stage of d.stages){
-    const localZ=d.c.z-stage.z;
-    if(d.c.x*d.c.x/196+localZ*localZ/245<1&&d.c.y<stage.y+.99&&d.c.y>stage.y-.37&&d.cv.y<0){
-     const impact=-d.cv.y;d.c.y=stage.y+.99;d.cv.y=impact*(d.flight?.43:.22);d.cv.x*=.965;d.cv.z*=.965;
+   const foot=C.floorAt(d.c.x,d.c.z,previous.y-1.04+.12);
+   if(d.c.y<foot+1.04&&d.cv.y<0){
+     const impact=-d.cv.y;d.c.y=foot+1.04;d.cv.y=impact*(d.flight?.43:.22);d.cv.x*=.965;d.cv.z*=.965;
      if(impact>6)C.fx(d.c.clone().add(V(0,-.85,0)),0xd4bd8d,5);
-    }
    }
-   const speed=d.cv.length();
-   if(!goal.marked&&speed>8.2&&goal.p.distanceToSquared(d.c)<(goal.hitRadius+1.05)**2){
+   const speed=d.cv.length(),dStep=d.c.clone().sub(previous);
+   const point=previous.clone().addScaledVector(dStep,Math.max(0,Math.min(1,goal.p.clone().sub(previous).dot(dStep)/Math.max(dStep.lengthSq(),1e-8))));
+   if(!goal.marked&&speed>8.2&&goal.p.distanceToSquared(point)<(goal.hitRadius+1.05)**2){
     goal.marked=true;d.index++;d.cv.multiplyScalar(.50);d.cv.y+=4.1;d.flight=false;d.wrap=false;d.resetting=true;d.anchor.active=false;
     C.fx(goal.p,0xffc977,26);C.sound(81,.36);C.sound(395,.13);C.say('RELAY '+d.index+' OF SIX');
     if(d.index%2===0){

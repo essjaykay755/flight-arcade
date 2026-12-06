@@ -44,8 +44,8 @@ function build(C){
  for(const side of [-1,1]){
    const out=side*19;
    for(let s=0;s<5;s++){let width=1.55;block(C,main,out+side*s*width,.34+s*.54,0,width,.69+s*1.07,31,s%2?0xcab18d:CREAM);
+     C.solid(main,out+side*s*width,.34+s*.54,0,width,.69+s*1.07,31);
      for(let z=-14;z<=14;z+=2)block(C,main,out+side*s*width,.76+s*1.075,z,.75,.24,1.7,[0xb95f4a,0xd9af73,0x267685,0x3b5368][((z+14)/2+s)%4]);}
-   C.solid(main,out+side*2.9,1.28,0,7.4,2.55,31);
    for(const z of [-17.4,17.4]){
       const x=side*23.5,h=13.8;
       for(const dx of [-.63,.63])for(const dz of [-.62,.62])pipe(C,main,V(x+dx,.3,z+dz),V(x+dx,h,z+dz),.102,CINDER);

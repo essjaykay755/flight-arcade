@@ -122,7 +122,7 @@ register({
   const {V}=C,d=C.data;if(d.end)return;
   d.cool=Math.max(0,d.cool-dt);d.top=Math.max(d.top,Math.hypot(C.v.x,C.v.z));d.flash=Math.max(0,d.flash-dt);
   const s=d.decks[d.n];
-  const p=C.p,prev=d.prev,v=C.v;
+  const p=C.p,v=C.v;
   // A small launch belt makes every mandatory gate learnable on foot. Swinging is faster.
   if(d.cool===0&&!s.done&&Math.abs(p.x)<3.1&&p.z>s.z-3.20&&p.z<s.z-.58&&Math.abs(p.y-(s.y+1))<1.6&&v.z>5.0){
    v.z=Math.max(v.z,s.need+10);v.y=Math.max(v.y,1.65);d.cool=1;
@@ -130,9 +130,9 @@ register({
   }
   if(C.tap('KeyE')&&!C.ground&&d.flash===0){v.y=Math.min(v.y,-12);v.addScaledVector(C.flat(),8);d.flash=.55;}
   // The spring route hits the face rather than allowing a low-speed hop around it.
-  const front=s.targetZ-.30;
-  if(!s.done&&p.z<front+.58&&p.z>front-2.18&&Math.abs(p.x)<3.9&&p.y<s.y+4.53&&p.y>s.y-.20){
-   const approach=Math.max(v.z,(p.z-prev.z)/Math.max(dt,.001));
+  const front=s.targetZ-.275,reach=.49+Math.max(0,v.z*dt)+.018;
+  if(!s.done&&p.z<=front&&p.z+reach>=front&&Math.abs(p.x)<4.32&&p.y<s.y+4.74&&p.y>s.y-.96){
+   const approach=v.z; // Do not treat a recall/teleport as impact speed.
    if(approach>=s.need){
     s.done=true;s.time=0;s.wall.active=false;
     for(let i=0;i<s.strip.length;i++){

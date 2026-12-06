@@ -5,7 +5,7 @@ p.add_argument('ids',nargs='*')
 p.add_argument('--out',default='dist')
 a=p.parse_args()
 out=Path(a.out);out.mkdir(exist_ok=True,parents=True)
-base=Path('shell.html').read_text().replace('/*THREE*/',Path('three.min.js').read_text().replace('</script','<\\/script')).replace('/*ENGINE*/',Path('engine.js').read_text().replace('</script','<\\/script'))
+base=Path('shell.html').read_text().replace('/*THREE*/',Path('three.min.js').read_text().replace('</script','<\\/script')).replace('/*ENGINE*/',(Path('contact.js').read_text()+'\n'+Path('engine.js').read_text()).replace('</script','<\\/script'))
 base=base.replace('</head>','<!-- '+Path('THREE-LICENSE.txt').read_text()+' -->\n</head>')
 for src in sorted(Path('cartridges').glob('*.js')):
  if a.ids and src.stem not in a.ids: continue

@@ -49,7 +49,7 @@ function mesh(parent,g,hex,x=0,y=0,z=0){const m=new T.Mesh(typeof g==='string'?g
 function box(parent,a,b,c){const m=mesh(parent,geom.box,c,...a);m.scale.set(...b);return m;}
 function cylinder(parent,a,r,h,c,sides=16){return mesh(parent,new T.CylinderGeometry(r,r,h,sides),c,...a);}
 function bar(parent,a,b,w,c,d=w){const delta=b.clone().sub(a),m=box(parent,a.clone().lerp(b,.5).toArray(),[w,delta.length(),d],c);m.quaternion.setFromUnitVectors(V(0,1,0),delta.normalize());return m;}
-function solid(g,x,y,z,w,h,d){const o={g:g||scene,owner:g||scene,p:V(x,y,z),half:V(w/2,h/2,d/2),active:true,b:new T.Box3(),inverse:new T.Matrix4()};solids.push(o);return o;}
+function solid(g,x,y,z,w,h,d){const o={g:g||scene,owner:g||scene,p:V(x,y,z),half:V(w/2,h/2,d/2),active:true,b:new T.Box3(),prevBox:new T.Box3(),bounds:new T.Box3(),inverse:new T.Matrix4(),prevInverse:new T.Matrix4(),normal:new T.Matrix3(),matrix:new T.Matrix4(),live:false,moved:false};solids.push(o);return o;}
 function ring(pos,c=0xf1d795,r=1,parent=scene){const m=mesh(parent,geom.ring,c,pos.x,pos.y,pos.z);m.scale.setScalar(r);m.castShadow=false;return m;}
 function anchor(pos,name='RIG',parent=null){const a={p:pos.clone(),local:pos.clone(),parent,name,active:true};const m=ring(pos,0xf3d58e,.36,parent||scene);a.marker=m;anchors.push(a);return a;}
 function island({x=0,y=0,z=0,rx=15,rz=15,theme=null}={}){
@@ -62,7 +62,8 @@ function island({x=0,y=0,z=0,rx=15,rz=15,theme=null}={}){
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('color',new T.Float32BufferAttribute(cols,3));geo.computeVertexNormals();const m=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide}));m.receiveShadow=true;g.add(m);
  const inst=new T.InstancedMesh(geom.hex,mat(0xffffff),68);for(let k=0;k<68;k++){const a=k*2.39996,r=Math.sqrt(rand())*.87;dummy.position.set(Math.cos(a)*rx*r,.08,Math.sin(a)*rz*r);dummy.scale.set(.053+rand()*.08,.15+rand()*.26,.08+rand()*.12);dummy.rotation.set(.2,rand()*TAU,.12);dummy.updateMatrix();inst.setMatrixAt(k,dummy.matrix);inst.setColorAt(k,k%4===0?new T.Color(0xcdb488):grass.clone().multiplyScalar(k%2?.72:1.17));}
  inst.computeBoundingSphere();g.add(inst);
- islands.push({g,rx,rz,outline,old:new T.Matrix4(),inv:new T.Matrix4(),active:true});
+ const edges=outline.map((d,j)=>({x:Math.cos(j*TAU/n)*d,z:Math.sin(j*TAU/n)*d}));
+ islands.push({g,rx,rz,outline,edges,inv:new T.Matrix4(),active:true});
  return g;
 }
 function tree(g,x,z,s=1,y=0){
@@ -90,7 +91,10 @@ function house(g,x,z,w,d,h,c=colors.plaster,ro=colors.roof,y=0){
  b(0,h*.5,0,w,h,d,c);b(0,.19,0,w+.18,.38,d+.18,colors.stone);b(0,h-.19,0,w+.23,.18,d+.23,colors.white);solid(g,x,y+h*.5,z,w,h,d);
  const r=w*.26,ang=Math.atan2(r,w*.5+.30),len=Math.hypot(r,w*.5+.3),roofCol=new T.Color(ro);
  for(const sign of [-1,1]){
-  b(sign*(w*.25+.15),h+r*.5,0,len,.16,d+.64,ro,0,0,-sign*ang);
+  const roofPart=b(sign*(w*.25+.15),h+r*.5,0,len,.16,d+.64,ro,0,0,-sign*ang);
+  // Keep the collision proxy under the house, not the render mesh (which is batched away).
+  const roofFrame=group(g);roofFrame.position.copy(roofPart.position);roofFrame.rotation.copy(roofPart.rotation);
+  const roofSolid=solid(roofFrame,0,0,0,len,.16,d+.64);roofSolid.roof=true;
   for(let j=1;j<8;j++){const f=j/8;b(sign*f*(w*.5+.27),h+r*(1-f)+.104,0,.065,.065,d+.59,roofCol.clone().multiplyScalar(j%2?.85:.98));}
   b(sign*(w*.5+.34),h-.075,0,.13,.18,d+.65,colors.pipe);
   for(const end of [-1,1]){
@@ -156,15 +160,47 @@ function flat(){const f=baseDir(),s=V().crossVectors(up,f);return f.multiplyScal
 function right(){return V().crossVectors(flat(),up).normalize();}
 function dir(){return flat().multiplyScalar(Math.cos(pitch)).addScaledVector(up,Math.sin(pitch)).normalize();}
 function updateWorld(advance=false){
- for(const i of islands){if(advance)i.old.copy(i.g.matrixWorld);i.g.updateWorldMatrix(true,false);i.inv.copy(i.g.matrixWorld).invert();}
- for(const o of solids){if(!enabled(o.g)||!o.active)continue;o.g.updateWorldMatrix(true,false);o.b.min.copy(o.p).sub(o.half);o.b.max.copy(o.p).add(o.half);o.b.applyMatrix4(o.g.matrixWorld);}
+ for(const i of islands){i.g.updateWorldMatrix(true,false);i.inv.copy(i.g.matrixWorld).invert();}
+ for(const o of solids){
+  const live=enabled(o.g)&&o.active;if(!live){o.live=false;continue;}
+  o.g.updateWorldMatrix(true,false);const first=!o.live;o.live=true;
+  const m=o.g.matrixWorld;o.moved=advance&&!first&&!o.matrix.equals(m);
+  if(!first&&!o.moved&&o.matrix.equals(m))continue;
+  o.prevInverse.copy(o.inverse);o.prevBox.copy(o.b);o.matrix.copy(m);
+  o.inverse.copy(m).invert();o.normal.getNormalMatrix(m);
+  o.bounds.min.copy(o.p).sub(o.half);o.bounds.max.copy(o.p).add(o.half);
+  o.b.copy(o.bounds).applyMatrix4(m);
+ }
  for(const a of anchors){if(a.parent)a.parent.localToWorld(a.p.copy(a.local));else a.p.copy(a.local);a.marker.visible=a.active;}
 }
 function enabled(g){for(let q=g;q;q=q.parent)if(q.visible===false||q.userData?.active===false)return false;return true;}
-function supportAt(x,z){let scr=null,f=-Infinity;const point=V(x,0,z);for(const i of islands){if(!enabled(i.g))continue;const q=point.clone().applyMatrix4(i.inv),px=q.x/i.rx,pz=q.z/i.rz,k=((Math.atan2(pz,px)+TAU)%TAU)/TAU*i.outline.length,j=Math.floor(k),d=LERP(i.outline[j],i.outline[(j+1)%i.outline.length],k-j)*.986;if(px*px+pz*pz>=d*d)continue;const y=i.g.matrixWorld.elements[13];if(y>f){f=y;scr=i;}}return {y:f,i:scr};}
-function floorAt(x,z){return supportAt(x,z).y;}
-function slab(a,b,bb,pad=0,until=.995){let lo=0,hi=until;for(const k of ['x','y','z']){const d=b[k]-a[k],min=bb.min[k]-pad,max=bb.max[k]+pad;if(Math.abs(d)<.00001){if(a[k]<=min||a[k]>=max)return Infinity;continue;}let u=(min-a[k])/d,w=(max-a[k])/d;if(u>w)[u,w]=[w,u];lo=Math.max(lo,u);hi=Math.min(hi,w);if(hi<=lo)return Infinity;}return lo;}
-function occluded(a,b){const dist=a.distanceTo(b),cap=1-Math.min(.33,1.05/Math.max(1,dist));return solids.some(o=>o.active&&enabled(o.g)&&slab(a,b,o.b,0,cap)!==Infinity);}
+function supportAt(x,z,ceiling=Infinity){
+ let support=null,height=-Infinity;
+ for(const i of islands){
+  if(!enabled(i.g))continue;
+  const e=i.inv.elements;if(e[5]<.55)continue;
+  const y=-(e[1]*x+e[9]*z+e[13])/e[5];
+  if(y>ceiling||y<=height)continue;
+  const px=(e[0]*x+e[4]*y+e[8]*z+e[12])/i.rx,pz=(e[2]*x+e[6]*y+e[10]*z+e[14])/i.rz;
+  if(px*px+pz*pz>1.16||!Contact.polygon(px,pz,i.edges))continue;
+  height=y;support=i;
+ }
+ return {y:height,i:support};
+}
+function floorAt(x,z,ceiling=Infinity){return supportAt(x,z,ceiling).y;}
+const rayA=V(),rayB=V(),rayPad=V();
+function trace(a,b,o,pad=0,until=.995){
+ if(!o.live||!o.active||!enabled(o.g))return Infinity;
+ const broad=o.b;
+ if(Math.max(a.x,b.x)<broad.min.x-pad||Math.min(a.x,b.x)>broad.max.x+pad||
+    Math.max(a.y,b.y)<broad.min.y-pad||Math.min(a.y,b.y)>broad.max.y+pad||
+    Math.max(a.z,b.z)<broad.min.z-pad||Math.min(a.z,b.z)>broad.max.z+pad)return Infinity;
+ const e=o.inverse.elements;
+ rayPad.set(pad*Math.hypot(e[0],e[4],e[8]),pad*Math.hypot(e[1],e[5],e[9]),pad*Math.hypot(e[2],e[6],e[10]));
+ const h=Contact.sweep(rayA.copy(a).applyMatrix4(o.inverse),rayB.copy(b).applyMatrix4(o.inverse),o.bounds.min,o.bounds.max,rayPad,until);
+ return h?.t??Infinity;
+}
+function occluded(a,b){const dist=a.distanceTo(b),cap=1-Math.min(.33,1.05/Math.max(1,dist));return solids.some(o=>trace(a,b,o,0,cap)!==Infinity);}
 function choose(max=68,strict=.80){let best=[null,null],score=[Infinity,Infinity],f=dir(),r=right();for(const a of anchors){if(!a.active||a.parent&&!enabled(a.parent))continue;const d=a.p.clone().sub(p),len=d.length();if(len>max||len<1.4)continue;d.divideScalar(len);const dot=d.dot(f);if(dot<strict)continue;const side=d.dot(r);for(let j=0;j<2;j++){if(cables[1-j]?.a===a)continue;const s=(1-dot)*2.1+Math.abs(side-(j?.153:-.153))*.19+len*.0022;if(s>=score[j]||occluded(p,a.p))continue;score[j]=s;best[j]=a;}}
  return best;}
 function nearestAnchor(max=68){return choose(max,.76).filter(Boolean).sort((a,b)=>b.p.clone().sub(p).normalize().dot(dir())-a.p.clone().sub(p).normalize().dot(dir()))[0]||null;}
@@ -204,26 +240,73 @@ function createWorld(){
 }
 let wall=V(),visualTurn=0,jumpBuffer=0,feedback=0,poseGround=1,poseSpeed=0,poseFall=0;
 const DT=1/120;
+const hitA=V(),hitB=V(),hitPad=V(),hitN=V(),hitPos=V(),travel=V(),startPos=V(),endPos=V();
+const SKIN=.00035;
+function findContact(from,to,moving,horizontalOnly=false){
+ let near=null;
+ const loX=Math.min(from.x,to.x)-1.01,hiX=Math.max(from.x,to.x)+1.01;
+ const loY=Math.min(from.y,to.y)-1.01,hiY=Math.max(from.y,to.y)+1.01;
+ const loZ=Math.min(from.z,to.z)-1.01,hiZ=Math.max(from.z,to.z)+1.01;
+ for(const o of solids){
+  if(!o.live||!o.active)continue;
+  const a=o.b,b=moving&&o.moved&&o!==support?o.prevBox:a;
+  if(hiX<Math.min(a.min.x,b.min.x)||loX>Math.max(a.max.x,b.max.x)||hiY<Math.min(a.min.y,b.min.y)||loY>Math.max(a.max.y,b.max.y)||hiZ<Math.min(a.min.z,b.min.z)||loZ>Math.max(a.max.z,b.max.z))continue;
+  const e=o.inverse.elements;
+  // Radius plus the axial segment of a capsule, projected on each local face.
+  hitPad.set(.49*Math.hypot(e[0],e[4],e[8])+.51*Math.abs(e[0]*up.x+e[4]*up.y+e[8]*up.z),
+   .49*Math.hypot(e[1],e[5],e[9])+.51*Math.abs(e[1]*up.x+e[5]*up.y+e[9]*up.z),
+   .49*Math.hypot(e[2],e[6],e[10])+.51*Math.abs(e[2]*up.x+e[6]*up.y+e[10]*up.z));
+  const localFrom=hitA.copy(from).applyMatrix4(a===b?o.inverse:o.prevInverse),localTo=hitB.copy(to).applyMatrix4(o.inverse);
+  const hit=Contact.sweep(localFrom,localTo,o.bounds.min,o.bounds.max,hitPad);
+  if(!hit)continue;
+  hitN.set(0,0,0);hitN[hit.axis]=hit.sign;hitN.applyNormalMatrix(o.normal);
+  if(horizontalOnly&&Math.abs(hitN.dot(up))>.35)continue;
+  if(near&&(hit.t>near.t+1e-7||Math.abs(hit.t-near.t)<1e-7&&hit.depth>=near.depth))continue;
+  hitPos.copy(localFrom).lerp(localTo,hit.t);hitPos[hit.axis]+=hit.sign*(hit.depth+SKIN);
+  near={...hit,o,n:hitN.clone(),p:hitPos.clone().applyMatrix4(o.matrix)};
+ }
+ return near;
+}
 function collide(){
- const pre=ground;ground=false;support=null;wall.multiplyScalar(.924);
- if(up.y>.85){
-  const {i,y}=supportAt(p.x,p.z);
-  if(i&&p.y-1<y&&prior.y-1>=y-.17&&v.y<=.2){if(!pre&&v.y< -6){feedback=Math.max(feedback,clamp(-v.y/25,.22,1));fx(V(p.x,y+.1,p.z),0xd7bc8f,8);sound(84,.12);}p.y=y+1;v.y=0;ground=true;support=i;}
+ const pre=ground;
+ ground=false;wall.multiplyScalar(.924);let platform=null;
+ startPos.copy(prior);endPos.copy(p);
+ for(let iter=0;iter<5;iter++){
+  const h=findContact(startPos,endPos,iter===0);
+  if(!h){startPos.copy(endPos);break;}
+  const {o,n}=h,slope=n.dot(up),incoming=v.dot(n);
+  // Rise onto shallow stair treads without shrinking the body at walls.
+  if(iter===0&&pre&&up.y>.95&&Math.abs(slope)<.10&&!o.roof&&Math.abs(o.normal.elements[4]-1)<.01){
+   const raise=o.b.max.y+1+SKIN-startPos.y;
+   if(raise>.006&&raise<=.31){
+    const raisedFrom=startPos.clone().add(V(0,raise,0)),raisedEnd=endPos.clone();raisedEnd.y=Math.max(raisedFrom.y,raisedEnd.y+raise);
+    if(!findContact(startPos.clone().add(V(0,.002,0)),raisedFrom,false,true)&&!findContact(raisedFrom,raisedEnd,false)){
+     startPos.copy(raisedEnd);v.y=Math.max(0,v.y);ground=true;platform=o;break;
+    }
+   }
+  }
+  travel.subVectors(endPos,startPos).multiplyScalar(1-h.t);
+  const into=travel.dot(n);if(into<0)travel.addScaledVector(n,-into);
+  startPos.copy(h.p);endPos.copy(startPos).add(travel);
+  if(incoming<0)v.addScaledVector(n,-incoming*(Math.abs(slope)<.24&&incoming<-18?1.12:1));
+  if(slope>.57){ground=true;platform=o;if(!pre&&incoming<-6){feedback=Math.max(feedback,clamp(-incoming/25,.22,1));fx(startPos.clone().addScaledVector(up,-.9),0xd7bc8f,8);sound(84,.12);}}
+  else if(Math.abs(slope)<.28){wall.copy(n);if(incoming<-17){feedback=Math.max(feedback,.4);fx(startPos,0xffe2ae,6);sound(91,.08);}}
  }
- const ax=['x','y','z'];const gravityAxis=Math.abs(up.x)>.5?'x':Math.abs(up.z)>.5?'z':'y';
- for(const o of solids){if(!o.active||!enabled(o.g))continue;const min=o.b.min,max=o.b.max;
- const rad=k=>k===gravityAxis?1:.49;
- if(ax.some(k=>p[k]+rad(k)<=min[k]||p[k]-rad(k)>=max[k]))continue;
- const g=gravityAxis,s=up[g]>=0?1:-1,surface=s===1?max[g]:min[g];
- if(s*(prior[g]-surface)>=.87&&s*v[g]<=.34){p[g]=surface+s*rad(g);v[g]=0;ground=true;continue;}
- let m=Infinity,hit=null,sgn=0;
- for(const k of ax){const a=p[k]+rad(k)-min[k],b=max[k]-p[k]+rad(k);if(a<m){m=a;hit=k;sgn=-1;}if(b<m){m=b;hit=k;sgn=1;}}
- if(hit){p[hit]=sgn===1?max[hit]+rad(hit):min[hit]-rad(hit);const d=v[hit]*sgn;if(d<0)v[hit]=d< -18?-v[hit]*.12:0;if(hit!==g){wall.set(0,0,0);wall[hit]=sgn;if(d< -17){feedback=Math.max(feedback,.4);fx(p,0xffe2ae,6);sound(91,.08);}}}
+ p.copy(startPos);
+ if(up.y>.85&&v.y<=.2){
+  const {i,y}=supportAt(p.x,p.z,prior.y-1+.17);
+  if(i&&p.y-1<=y&&prior.y-1>=y-.17){
+   if(!pre&&v.y<-6){feedback=Math.max(feedback,clamp(-v.y/25,.22,1));fx(V(p.x,y+.1,p.z),0xd7bc8f,8);sound(84,.12);}
+   const landed=V(p.x,y+1,p.z);
+   if(!findContact(landed,landed,false)){p.copy(landed);v.y=0;ground=true;platform=i;}
+  }
  }
+ // When a ledge disappears or the player walks off it, there is no stale carrier.
+ support=ground?platform:null;
  if(ground)air=0;
 }
 function physics(step){
- time+=step;air+=step;jumpBuffer=Math.max(0,jumpBuffer-step);feedback=Math.max(0,feedback-step*4.5);recover=Math.max(0,recover-step);C.dragLines=false;const oldFloor=ground;
+ time+=step;air+=step;jumpBuffer=Math.max(0,jumpBuffer-step);feedback=Math.max(0,feedback-step*4.5);recover=Math.max(0,recover-step);C.dragLines=false;const up0x=up.x,up0y=up.y,up0z=up.z;
  if(!armed){aim=choose();armed=true;}
  for(let j=0;j<2;j++){
    if(pending[j]){release(j,false);pending[j]=false;}
@@ -236,8 +319,10 @@ function physics(step){
  if(down.has('KeyR')&&S.defaultReset!==false)respawn(false);
  S.step?.(C,step);
  if(mode!=='play')return;
- if(support&&enabled(support.g)){
-   const local=p.clone().applyMatrix4(support.inv);support.g.updateWorldMatrix(true,false);p.copy(local.applyMatrix4(support.g.matrixWorld));
+ if(up.x*up0x+up.y*up0y+up.z*up0z<.9){ground=false;support=null;air=.11;jumpBuffer=0;wall.set(0,0,0);}
+ if(support&&(support.active===false||!enabled(support.g))){support=null;ground=false;}
+ if(support){
+   const local=p.clone().applyMatrix4(support.inverse||support.inv);support.g.updateWorldMatrix(true,false);p.copy(local.applyMatrix4(support.g.matrixWorld));
  }
  updateWorld(true);
  const k=(...items)=>items.some(x=>keys.has(x));
@@ -296,10 +381,10 @@ function cameraFrame(step){
  const d=dir(),r=right(),target=p.clone().addScaledVector(up,.59),a=1-Math.exp(-Math.max(.002,step)*(opts.calm?11:12.5));
  const at=target.clone().addScaledVector(d,8.15).addScaledVector(r,.67).addScaledVector(v,opts.calm?0:.038);
  const eye=target.clone().addScaledVector(d,-(6.6+Math.min(3.9,v.length()*.11)+charge*1.10)).addScaledVector(up,2.82-(opts.calm?0:feedback*.18)).addScaledVector(r,.86);
- let min=1;for(const o of solids)if(o.active&&enabled(o.g))min=Math.min(min,slab(target,eye,o.b,.17));if(min<1)eye.lerp(target,Math.max(0,1-min+.06));
+ let min=1;for(const o of solids)if(o.active&&enabled(o.g))min=Math.min(min,trace(target,eye,o,.17));if(min<1)eye.lerp(target,Math.max(0,1-min+.06));
  const floor=up.y>.85?floorAt(eye.x,eye.z):-Infinity;if(Number.isFinite(floor)&&p.y>=floor-.5)eye.y=Math.max(floor+.21,eye.y);
  if(!camReady){cam.copy(eye);look.copy(at);camReady=true;}cam.lerp(eye,a);look.lerp(at,a);
- min=1;for(const o of solids)if(o.active&&enabled(o.g))min=Math.min(min,slab(target,cam,o.b,.12));if(min<1)cam.lerp(target,Math.max(0,1-min+.04));
+ min=1;for(const o of solids)if(o.active&&enabled(o.g))min=Math.min(min,trace(target,cam,o,.12));if(min<1)cam.lerp(target,Math.max(0,1-min+.04));
  camera.position.copy(cam);camera.up.lerp(up,a*.85).normalize();if(camera.up.lengthSq()<.2)camera.up.copy(up);camera.lookAt(look);
  if(!opts.calm&&cables.some(Boolean))camera.rotateZ(clamp(v.dot(r)*-.00185,-.060,.06));camera.fov=LERP(camera.fov,opts.calm?63:63+Math.min(12,v.length()*.29),a*.56);camera.updateProjectionMatrix();
 }

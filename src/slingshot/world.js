@@ -18,7 +18,7 @@ part('ring',c.gold,x,y,z,.40,.40,.40,0,0,0,p);part('ball',c.edge,x,y,z,.13,.13,.
 function island(name,x,y,z,rx,rz,label){
  I={id:islands.length,name,x,y,z,rx,rz,label,batch:new Map(),spawn:V(x,y+1,z),v:V(x,y,z)};islands.push(I);
  const n=21,h=11+rand()*10;
- const base=Array.from({length:n},(_,k)=>.90+rand()*.10+.05*Math.sin(k*2.4));I.outline=base;
+ const base=Array.from({length:n},(_,k)=>.90+rand()*.10+.05*Math.sin(k*2.4));I.outline=base;I.edges=base.map((d,j)=>({x:Math.cos(TAU*j/n)*d,z:Math.sin(TAU*j/n)*d}));
  const pos=[],cols=[],color=new T.Color(),tones=[0xb6a265,0xd8ba84,0xb49777,0x9b816d,0x846b5c,0x74665e]; 
  const layers=[[0,1],[-.52,1.018],[-2.0,.99],[-h*.25,.91],[-h*.52,.74],[-h*.8,.54],[-h,.23],[-h*1.15,.015]];
  const vertex=(r,k)=>{const i=k%n,a=TAU*i/n, [yy,rr]=layers[r],r2=base[i]*rr;return [Math.cos(a)*rx*r2,yy+(r>0?Math.sin(i*3.18)*Math.min(r*.4,1.9):0),Math.sin(a)*rz*r2]};
@@ -170,8 +170,10 @@ for(const root of mergeParents){
 }
 const point=new T.Vector3();
 function update(t){animated.forEach(f=>f(t));for(const a of anchors)if(a.parent){point.copy(a.local);a.parent.localToWorld(point);a.p.copy(point);}}
-function floorAt(x,z){let h=-Infinity;
- for(const i of islands){const xx=(x-i.x)/i.rx,zz=(z-i.z)/i.rz,a=(Math.atan2(zz,xx)+TAU)%TAU,f=a/TAU*i.outline.length,k=Math.floor(f),r=mix(i.outline[k],i.outline[(k+1)%i.outline.length],f-k)*.989;if(xx*xx+zz*zz<r*r)h=Math.max(h,i.y)}
+function floorAt(x,z,ceiling=Infinity){
+ let h=-Infinity;
+ for(const i of islands){if(i.y<=h||i.y>ceiling)continue;const xx=(x-i.x)/i.rx,zz=(z-i.z)/i.rz;
+  if(xx*xx+zz*zz<1.13&&Contact.polygon(xx,zz,i.edges))h=i.y;}
  return h;
 }
 return {V,G,c,islands,solid,slopes,anchors,rings,bg,update,floorAt};

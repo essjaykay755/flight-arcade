@@ -5,6 +5,8 @@ Twenty original WebGL games, each with an actual gameplay screenshot. The single
 
 See [Flight Deck Update](RELEASE-NOTES.md) for the gameplay and presentation changes. Personal bests are stored in your browser, not sent to a server.
 
+See [Collision update and regression notes](COLLISION-QA.md) for the movement and collision repairs.
+
 ## Repository layout
 - `index.html` / `gallery.css` / `gallery.js`: one static gallery and its inline player
 - `games/`: 20 independently playable HTML builds
